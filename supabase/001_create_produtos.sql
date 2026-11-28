@@ -9,3 +9,8 @@ create table public.produtos (
 comment on column public.produtos.estoque is 'Quantidade em estoque (unidades)';
 create index produtos_produto_idx on public.produtos (lower(produto));
 alter table public.produtos enable row level security;
+
+-- Projetos novos do Supabase não expõem tabelas novas à API automaticamente.
+-- Libera apenas para a service_role (usada pelo n8n). anon/authenticated seguem sem acesso.
+grant select, insert, update, delete on public.produtos to service_role;
+grant usage, select on sequence public.produtos_id_seq to service_role;
