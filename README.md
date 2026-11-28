@@ -36,7 +36,7 @@ Exercício da Aula 16 (Agents com Supabase), com cinco melhorias sobre o fluxo b
 | created_at | timestamptz | default now() |
 | produto | text | obrigatório |
 | preco | float8 | obrigatório, >= 0 |
-| ean | text | opcional, único (texto para não perder zeros à esquerda) |
+| ean | text | opcional, único, validado (8, 12, 13 ou 14 dígitos com dígito verificador correto) |
 | estoque | int4 | default 0, >= 0 |
 
 RLS ativado e sem políticas: só a chave `service_role` (usada pelo n8n) acessa a tabela. SQL em [`supabase/001_create_produtos.sql`](supabase/001_create_produtos.sql).
@@ -50,6 +50,8 @@ RLS ativado e sem políticas: só a chave `service_role` (usada pelo n8n) acessa
 **Estoque sempre como total.** `atualizar_estoque` grava o total final. Para entradas e saídas, o agente lê o estoque atual, calcula e grava. A constraint `check (estoque >= 0)` no banco barra valores negativos mesmo se o modelo errar.
 
 **Duplicidade: EAN bloqueia, nome pergunta.** O EAN é o código de barras, então EAN repetido é o mesmo produto e o banco recusa. Nome repetido pode ser outro produto (é a premissa do exercício de homônimos), então o agente só avisa e pede confirmação.
+
+**Validação de EAN.** A função `gtin_valido` confere formato e dígito verificador, o que barra erro de digitação. Ela não prova que o produto existe; para isso seria preciso consultar uma base externa (GS1 Brasil, SEFAZ ou um catálogo como o Cosmos).
 
 **Delete com dupla trava.** O System Message exige confirmação explícita na mensagem seguinte e a descrição da própria ferramenta repete a regra, porque o modelo lê as duas.
 
@@ -67,7 +69,8 @@ RLS ativado e sem políticas: só a chave `service_role` (usada pelo n8n) acessa
 2. "Cadastre outro Mouse Gamer por 99.90, 5 unidades" (cria um homônimo)
 3. "Mude o preço do Mouse Gamer para 145.50" → o agente deve listar os dois e pedir o id
 4. "Entraram 10 unidades no id X" → estoque soma, preço e nome continuam iguais
-5. "Exclua o Mouse Gamer id X" → o agente pede confirmação; responda "não" e confira que nada foi apagado
+5. "Cadastre Teclado, EAN 7891234567891" → recusado, dígito verificador errado
+6. "Exclua o Mouse Gamer id X" → o agente pede confirmação; responda "não" e confira que nada foi apagado
 
 ## Segurança
 

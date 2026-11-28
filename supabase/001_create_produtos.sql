@@ -17,3 +17,22 @@ grant usage, select on sequence public.produtos_id_seq to service_role;
 
 -- EAN identifica o produto: não pode repetir.
 alter table public.produtos add constraint produtos_ean_unico unique (ean);
+
+-- Validação básica de EAN/GTIN: só dígitos, 8, 12, 13 ou 14 posições e dígito verificador correto.
+-- Não garante que o produto exista, só que o código é bem formado.
+create or replace function public.gtin_valido(codigo text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select codigo ~ '^([0-9]{8}|[0-9]{12,14})$'
+     and (
+       10 - (
+         select sum(substr(codigo, length(codigo) - i, 1)::int * case when i % 2 = 1 then 3 else 1 end)
+         from generate_series(1, length(codigo) - 1) as i
+       ) % 10
+     ) % 10 = right(codigo, 1)::int;
+$$;
+
+alter table public.produtos add constraint produtos_ean_valido check (ean is null or public.gtin_valido(ean));
