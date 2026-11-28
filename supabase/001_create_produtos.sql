@@ -36,3 +36,15 @@ as $$
 $$;
 
 alter table public.produtos add constraint produtos_ean_valido check (ean is null or public.gtin_valido(ean));
+
+-- Coluna de busca normalizada: minúsculo, sem acento, sem espaço/hífen/pontuação.
+-- "coca cola", "Coca-Cola" e "COCA COLA" viram todos "cocacola".
+alter table public.produtos
+  add column produto_busca text generated always as (
+    regexp_replace(
+      translate(lower(produto),
+        'áàâãäéèêëíìîïóòôõöúùûüçñ',
+        'aaaaaeeeeiiiiooooouuuucn'),
+      '[^a-z0-9]', '', 'g')
+  ) stored;
+create index produtos_produto_busca_idx on public.produtos (produto_busca);

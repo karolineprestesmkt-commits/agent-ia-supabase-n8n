@@ -126,7 +126,7 @@
         336
       ],
       "parameters": {
-        "toolDescription": "Busca produtos cujo nome contém o texto informado (sem diferenciar maiúsculas). Retorna id, produto, preco, ean e estoque de todos os registros encontrados, inclusive homônimos.",
+        "toolDescription": "Busca produtos pelo nome, ignorando maiúsculas, acentos, espaços, hífens e pontuação (ex: 'coca cola' encontra 'Coca-Cola'). Retorna id, produto, preco, ean e estoque de todos os registros encontrados, inclusive homônimos.",
         "resource": "row",
         "authentication": "secretKey",
         "tableId": "produtos",
@@ -139,9 +139,9 @@
         "filters": {
           "conditions": [
             {
-              "keyName": "produto",
+              "keyName": "produto_busca",
               "condition": "ilike",
-              "keyValue": "={{ '*' + $fromAI('nome_busca', 'Parte do nome do produto a procurar', 'string') + '*' }}"
+              "keyValue": "={{ '*' + String($fromAI('nome_busca', 'Parte do nome do produto a procurar, como o usuário escreveu', 'string')).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]/g, '') + '*' }}"
             }
           ]
         }

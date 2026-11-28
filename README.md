@@ -18,7 +18,7 @@ Exercício da Aula 16 (Agents com Supabase), com cinco melhorias sobre o fluxo b
                               ├── Memória: Memória Simples (janela de 10 mensagens)
                               └── Ferramentas (Supabase Tool, tabela produtos):
                                    criar_produto
-                                   buscar_produtos_por_nome   (Get Many, ilike *texto*)
+                                   buscar_produtos_por_nome   (Get Many, ilike em produto_busca)
                                    buscar_produto_por_id      (Get)
                                    buscar_produto_por_ean     (Get Many, ean = valor)
                                    atualizar_preco            (Update por id, só preco)
@@ -38,6 +38,7 @@ Exercício da Aula 16 (Agents com Supabase), com cinco melhorias sobre o fluxo b
 | preco | float8 | obrigatório, >= 0 |
 | ean | text | opcional, único, validado (8, 12, 13 ou 14 dígitos com dígito verificador correto) |
 | estoque | int4 | default 0, >= 0 |
+| produto_busca | text (gerada) | nome normalizado para busca, preenchido automaticamente |
 
 RLS ativado e sem políticas: só a chave `service_role` (usada pelo n8n) acessa a tabela. SQL em [`supabase/001_create_produtos.sql`](supabase/001_create_produtos.sql).
 
@@ -50,6 +51,8 @@ RLS ativado e sem políticas: só a chave `service_role` (usada pelo n8n) acessa
 **Estoque sempre como total.** `atualizar_estoque` grava o total final. Para entradas e saídas, o agente lê o estoque atual, calcula e grava. A constraint `check (estoque >= 0)` no banco barra valores negativos mesmo se o modelo errar.
 
 **Duplicidade: EAN bloqueia, nome pergunta.** O EAN é o código de barras, então EAN repetido é o mesmo produto e o banco recusa. Nome repetido pode ser outro produto (é a premissa do exercício de homônimos), então o agente só avisa e pede confirmação.
+
+**Busca tolerante.** O nome é normalizado dos dois lados (banco e pergunta): minúsculo, sem acento, sem espaço, hífen ou pontuação. Assim "coca cola" encontra "Coca-Cola" e "acucar" encontra "Açúcar".
 
 **Validação de EAN.** A função `gtin_valido` confere formato e dígito verificador, o que barra erro de digitação. Ela não prova que o produto existe; para isso seria preciso consultar uma base externa (GS1 Brasil, SEFAZ ou um catálogo como o Cosmos).
 
