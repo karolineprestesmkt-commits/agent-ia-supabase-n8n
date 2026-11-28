@@ -126,25 +126,16 @@
         336
       ],
       "parameters": {
-        "toolDescription": "Busca produtos pelo nome, ignorando maiúsculas, acentos, espaços, hífens e pontuação (ex: 'coca cola' encontra 'Coca-Cola'). Retorna id, produto, preco, ean e estoque de todos os registros encontrados, inclusive homônimos.",
+        "toolDescription": "Busca produtos pelo nome. Encontra produtos que contenham TODAS as palavras informadas, em qualquer ordem, ignorando maiúsculas, acentos, espaços, hífens e pontuação (ex: 'coca cola lata' encontra 'Coca-Cola Original lata 350 ml'). Retorna id, produto, preco, ean e estoque de todos os registros encontrados, inclusive homônimos. Se não encontrar nada, tente de novo com menos palavras (só a principal, ex: 'coca').",
         "resource": "row",
+        "operation": "getAll",
         "authentication": "secretKey",
         "tableId": "produtos",
-        "operation": "getAll",
         "returnAll": false,
         "limit": 50,
         "orderBy": "id",
-        "filterType": "manual",
-        "matchType": "allFilters",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "produto_busca",
-              "condition": "ilike",
-              "keyValue": "={{ '*' + String($fromAI('nome_busca', 'Parte do nome do produto a procurar, como o usuário escreveu', 'string')).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]/g, '') + '*' }}"
-            }
-          ]
-        }
+        "filterType": "string",
+        "filterString": "={{ (() => { const stop = ['de','da','do','das','dos','e','com','em','a','o','para']; const w = String($fromAI('nome_busca', 'Palavras do nome do produto a procurar, como o usuário escreveu', 'string')).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').split(/[^a-z0-9]+/).filter(x => x && !stop.includes(x)); return w.length ? 'and=(' + w.map(x => 'produto_busca.ilike.*' + x + '*').join(',') + ')' : 'produto_busca=ilike.*'; })() }}"
       },
       "credentials": {
         "supabaseApi": {

@@ -18,7 +18,7 @@ Exercício da Aula 16 (Agents com Supabase), com cinco melhorias sobre o fluxo b
                               ├── Memória: Memória Simples (janela de 10 mensagens)
                               └── Ferramentas (Supabase Tool, tabela produtos):
                                    criar_produto
-                                   buscar_produtos_por_nome   (Get Many, ilike em produto_busca)
+                                   buscar_produtos_por_nome   (Get Many, todas as palavras em produto_busca)
                                    buscar_produto_por_id      (Get)
                                    buscar_produto_por_ean     (Get Many, ean = valor)
                                    atualizar_preco            (Update por id, só preco)
@@ -52,7 +52,14 @@ RLS ativado e sem políticas: só a chave `service_role` (usada pelo n8n) acessa
 
 **Duplicidade: EAN bloqueia, nome pergunta.** O EAN é o código de barras, então EAN repetido é o mesmo produto e o banco recusa. Nome repetido pode ser outro produto (é a premissa do exercício de homônimos), então o agente só avisa e pede confirmação.
 
-**Busca tolerante.** O nome é normalizado dos dois lados (banco e pergunta): minúsculo, sem acento, sem espaço, hífen ou pontuação. Assim "coca cola" encontra "Coca-Cola" e "acucar" encontra "Açúcar".
+**Busca tolerante.** O nome é normalizado dos dois lados (banco e pergunta): minúsculo, sem acento, sem espaço, hífen ou pontuação. Assim "coca cola" encontra "Coca-Cola" e "acucar" encontra "Açúcar". A busca é por palavras: o produto precisa conter todas, em qualquer ordem, e palavras como de/com/para são ignoradas. Equivale a:
+
+```sql
+SELECT * FROM produtos
+WHERE produto_busca ILIKE '%coca%'
+  AND produto_busca ILIKE '%cola%'
+  AND produto_busca ILIKE '%lata%';
+```
 
 **Validação de EAN.** A função `gtin_valido` confere formato e dígito verificador, o que barra erro de digitação. Ela não prova que o produto existe; para isso seria preciso consultar uma base externa (GS1 Brasil, SEFAZ ou um catálogo como o Cosmos).
 
