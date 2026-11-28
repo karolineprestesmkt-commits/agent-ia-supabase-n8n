@@ -81,7 +81,3 @@ Obs: o Host precisa ser preenchido de verdade. O texto cinza que aparece no camp
 4. Cadastre outro produto com "coca cola" no nome e peça "muda o preço da coca cola para 7.50": ele lista os dois e pergunta qual
 5. "Entraram 10 unidades da coca cola lata": soma no estoque sem mexer no preço
 6. "Exclui o id X": mostra o produto e pede SIM antes de apagar
-
-## Cuidado
-
-O chat está público e sem senha, e as ferramentas usam a chave service_role. Quem tiver o link consegue alterar e apagar produtos. Pra uso real, o certo é ativar autenticação no gatilho do chat.
