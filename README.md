@@ -2,12 +2,13 @@
 
 Agente de IA no n8n que faz o CRUD e o controle de estoque da tabela `produtos` no Supabase, conversando em linguagem natural por um chat público.
 
-Exercício da Aula 16 (Agents com Supabase), com quatro melhorias sobre o fluxo base:
+Exercício da Aula 16 (Agents com Supabase), com cinco melhorias sobre o fluxo base:
 
 1. **Homônimos no Update:** o agente busca pelo nome antes de alterar e, se houver mais de um produto com o mesmo nome, lista todos e pede o id.
 2. **Confirmação antes do Delete:** o System Message obriga o agente a mostrar o registro e pedir um "SIM" explícito antes de excluir.
 3. **Coluna `estoque` (int4):** cadastro e atualização passam a gerenciar a quantidade.
-4. **Update por campo:** cada campo tem sua própria ferramenta de atualização, então o agente nunca sobrescreve um campo que o usuário não pediu para mudar.
+4. **Sem cadastro duplicado:** EAN repetido é barrado no banco (`unique`) e o agente confere o EAN e o nome antes de cadastrar.
+5. **Update por campo:** cada campo tem sua própria ferramenta de atualização, então o agente nunca sobrescreve um campo que o usuário não pediu para mudar.
 
 ## Arquitetura
 
@@ -19,6 +20,7 @@ Exercício da Aula 16 (Agents com Supabase), com quatro melhorias sobre o fluxo 
                                    criar_produto
                                    buscar_produtos_por_nome   (Get Many, ilike *texto*)
                                    buscar_produto_por_id      (Get)
+                                   buscar_produto_por_ean     (Get Many, ean = valor)
                                    atualizar_preco            (Update por id, só preco)
                                    atualizar_estoque          (Update por id, só estoque)
                                    atualizar_nome             (Update por id, só produto)
@@ -34,7 +36,7 @@ Exercício da Aula 16 (Agents com Supabase), com quatro melhorias sobre o fluxo 
 | created_at | timestamptz | default now() |
 | produto | text | obrigatório |
 | preco | float8 | obrigatório, >= 0 |
-| ean | text | opcional (texto para não perder zeros à esquerda) |
+| ean | text | opcional, único (texto para não perder zeros à esquerda) |
 | estoque | int4 | default 0, >= 0 |
 
 RLS ativado e sem políticas: só a chave `service_role` (usada pelo n8n) acessa a tabela. SQL em [`supabase/001_create_produtos.sql`](supabase/001_create_produtos.sql).
@@ -47,13 +49,15 @@ RLS ativado e sem políticas: só a chave `service_role` (usada pelo n8n) acessa
 
 **Estoque sempre como total.** `atualizar_estoque` grava o total final. Para entradas e saídas, o agente lê o estoque atual, calcula e grava. A constraint `check (estoque >= 0)` no banco barra valores negativos mesmo se o modelo errar.
 
+**Duplicidade: EAN bloqueia, nome pergunta.** O EAN é o código de barras, então EAN repetido é o mesmo produto e o banco recusa. Nome repetido pode ser outro produto (é a premissa do exercício de homônimos), então o agente só avisa e pede confirmação.
+
 **Delete com dupla trava.** O System Message exige confirmação explícita na mensagem seguinte e a descrição da própria ferramenta repete a regra, porque o modelo lê as duas.
 
 ## Como importar
 
 1. Rode o SQL de `supabase/` no seu projeto Supabase.
 2. No n8n: Workflows > Import from file > `agent_ia_supabase.json`.
-3. Crie a credencial **Supabase API** (Host = Project URL, Service Role Secret = chave service_role) e selecione nas 8 ferramentas.
+3. Crie a credencial **Supabase API** (Host = Project URL, Secret Key = chave secreta ou service_role) e selecione nas 9 ferramentas.
 4. Selecione sua credencial do Google Gemini no nó do modelo.
 5. Ative o workflow. A URL pública do chat fica em `https://<sua-instancia>/webhook/<webhookId>/chat`.
 

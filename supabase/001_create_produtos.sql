@@ -14,3 +14,6 @@ alter table public.produtos enable row level security;
 -- Libera apenas para a service_role (usada pelo n8n). anon/authenticated seguem sem acesso.
 grant select, insert, update, delete on public.produtos to service_role;
 grant usage, select on sequence public.produtos_id_seq to service_role;
+
+-- EAN identifica o produto: não pode repetir.
+alter table public.produtos add constraint produtos_ean_unico unique (ean);
