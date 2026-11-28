@@ -54,7 +54,6 @@
       },
       "credentials": {
         "googlePalmApi": {
-          "id": "",
           "name": "Google Gemini(PaLM) Api account"
         }
       }
@@ -111,7 +110,6 @@
       },
       "credentials": {
         "supabaseApi": {
-          "id": "",
           "name": "Supabase produtos"
         }
       }
@@ -139,7 +137,6 @@
       },
       "credentials": {
         "supabaseApi": {
-          "id": "",
           "name": "Supabase produtos"
         }
       }
@@ -170,7 +167,6 @@
       },
       "credentials": {
         "supabaseApi": {
-          "id": "",
           "name": "Supabase produtos"
         }
       }
@@ -213,7 +209,6 @@
       },
       "credentials": {
         "supabaseApi": {
-          "id": "",
           "name": "Supabase produtos"
         }
       }
@@ -256,7 +251,6 @@
       },
       "credentials": {
         "supabaseApi": {
-          "id": "",
           "name": "Supabase produtos"
         }
       }
@@ -299,7 +293,6 @@
       },
       "credentials": {
         "supabaseApi": {
-          "id": "",
           "name": "Supabase produtos"
         }
       }
@@ -342,7 +335,6 @@
       },
       "credentials": {
         "supabaseApi": {
-          "id": "",
           "name": "Supabase produtos"
         }
       }
@@ -376,7 +368,6 @@
       },
       "credentials": {
         "supabaseApi": {
-          "id": "",
           "name": "Supabase produtos"
         }
       }
@@ -412,7 +403,6 @@
       },
       "credentials": {
         "supabaseApi": {
-          "id": "",
           "name": "Supabase produtos"
         }
       }

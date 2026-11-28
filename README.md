@@ -1,58 +1,30 @@
-# agent_ia_supabase
+# Agente de IA com Supabase no n8n
 
-Agente de IA no n8n que faz o CRUD e o controle de estoque da tabela `produtos` no Supabase, conversando em linguagem natural por um chat público.
+Exercício da aula 16 (Agents with Supabase). Montei um agente no n8n que conversa pelo chat e faz o CRUD da tabela `produtos` no Supabase, agora com controle de estoque.
 
-Exercício da Aula 16 (Agents com Supabase), com cinco melhorias sobre o fluxo base:
+**Testar o chat:** https://karolmartech.app.n8n.cloud/webhook/6489e10e-772c-4853-a49d-20f8fd8ede94/chat
 
-1. **Homônimos no Update:** o agente busca pelo nome antes de alterar e, se houver mais de um produto com o mesmo nome, lista todos e pede o id.
-2. **Confirmação antes do Delete:** o System Message obriga o agente a mostrar o registro e pedir um "SIM" explícito antes de excluir.
-3. **Coluna `estoque` (int4):** cadastro e atualização passam a gerenciar a quantidade.
-4. **Sem cadastro duplicado:** EAN repetido é barrado no banco (`unique`) e o agente confere o EAN e o nome antes de cadastrar.
-5. **Update por campo:** cada campo tem sua própria ferramenta de atualização, então o agente nunca sobrescreve um campo que o usuário não pediu para mudar.
+(abre no celular também, não precisa de login)
 
-## Arquitetura
+## O que eu mudei em relação ao fluxo da aula
 
-```
-[Chat Trigger público] ──► [Agente IA]
-                              ├── Modelo:  Google Gemini (models/gemini-3.1-flash-lite)
-                              ├── Memória: Memória Simples (janela de 10 mensagens)
-                              └── Ferramentas (Supabase Tool, tabela produtos):
-                                   criar_produto
-                                   buscar_produtos_por_nome   (Get Many, todas as palavras em produto_busca)
-                                   buscar_produto_por_id      (Get)
-                                   buscar_produto_por_ean     (Get Many, ean = valor)
-                                   atualizar_preco            (Update por id, só preco)
-                                   atualizar_estoque          (Update por id, só estoque)
-                                   atualizar_nome             (Update por id, só produto)
-                                   atualizar_ean              (Update por id, só ean)
-                                   excluir_produto            (Delete por id)
-```
+**1. Produtos com o mesmo nome**
+Antes de atualizar, o agente busca pelo nome. Se aparecer mais de um produto, ele mostra a lista com id, preço, EAN e estoque e pergunta qual eu quero alterar. Só depois que eu informo o id ele faz a alteração.
 
-## Tabela `produtos`
+**2. Confirmação antes de excluir**
+Coloquei no System Message que ele sempre mostra o produto e pede um "SIM" antes de apagar. Se a resposta for qualquer outra coisa, ele cancela.
 
-| Coluna | Tipo | Regra |
-|---|---|---|
-| id | bigint identity | chave primária |
-| created_at | timestamptz | default now() |
-| produto | text | obrigatório |
-| preco | float8 | obrigatório, >= 0 |
-| ean | text | opcional, único, validado (8, 12, 13 ou 14 dígitos com dígito verificador correto) |
-| estoque | int4 | default 0, >= 0 |
-| produto_busca | text (gerada) | nome normalizado para busca, preenchido automaticamente |
+**3. Coluna estoque**
+Criei a coluna `estoque` (int4) e o cadastro e a atualização passaram a usar ela. Se eu digo "entraram 10 unidades", ele soma no que já tem. O banco não aceita estoque negativo.
 
-RLS ativado e sem políticas: só a chave `service_role` (usada pelo n8n) acessa a tabela. SQL em [`supabase/001_create_produtos.sql`](supabase/001_create_produtos.sql).
+**4. Atualizar sem apagar o resto**
+No fluxo original, o Update mandava nome, preço e EAN juntos. Se eu pedisse só pra mudar o preço, a IA tinha que reenviar os outros campos e podia mandar errado ou vazio. Separei em uma ferramenta por campo (preço, estoque, nome, EAN), assim cada pedido mexe só no que foi pedido.
 
-## Decisões de design
+## Outras coisas que fui ajustando nos testes
 
-**Por que busca por nome com `ilike`?** O usuário fala o nome, não o id. A ferramenta `buscar_produtos_por_nome` devolve todos os registros que contêm o texto, com id, produto, preco, ean e estoque. Com isso o agente enxerga os homônimos e pergunta qual alterar.
-
-**Por que uma ferramenta de Update por campo?** No Supabase Tool, todo campo listado em "Fields to Send" é enviado no update. Se uma única ferramenta tivesse produto, preco, ean e estoque, o modelo precisaria reenviar os quatro, e qualquer valor vazio ou errado apagaria o dado original. Separando por campo, um pedido de "mude o preço" só toca em `preco`.
-
-**Estoque sempre como total.** `atualizar_estoque` grava o total final. Para entradas e saídas, o agente lê o estoque atual, calcula e grava. A constraint `check (estoque >= 0)` no banco barra valores negativos mesmo se o modelo errar.
-
-**Duplicidade: EAN bloqueia, nome pergunta.** O EAN é o código de barras, então EAN repetido é o mesmo produto e o banco recusa. Nome repetido pode ser outro produto (é a premissa do exercício de homônimos), então o agente só avisa e pede confirmação.
-
-**Busca tolerante.** O nome é normalizado dos dois lados (banco e pergunta): minúsculo, sem acento, sem espaço, hífen ou pontuação. Assim "coca cola" encontra "Coca-Cola" e "acucar" encontra "Açúcar". A busca é por palavras: o produto precisa conter todas, em qualquer ordem, e palavras como de/com/para são ignoradas. Equivale a:
+- **Cadastro duplicado:** testei cadastrar o mesmo EAN duas vezes e ele aceitava. Coloquei o EAN como único no banco e o agente passou a conferir o EAN antes de cadastrar.
+- **EAN inválido:** o banco confere se o código tem 8, 12, 13 ou 14 dígitos e se o dígito verificador está certo. Isso pega erro de digitação, mas não garante que o produto existe (pra isso teria que consultar a GS1 ou outra base).
+- **Busca pelo nome:** "coca cola" não achava "Coca-Cola" por causa do hífen, e "coca cola lata" não achava "Coca-Cola Original lata 350 ml". Criei uma coluna `produto_busca`, sem acento, espaço e pontuação, e a busca agora procura cada palavra separada, em qualquer ordem. Na prática fica assim:
 
 ```sql
 SELECT * FROM produtos
@@ -61,27 +33,55 @@ WHERE produto_busca ILIKE '%coca%'
   AND produto_busca ILIKE '%lata%';
 ```
 
-**Validação de EAN.** A função `gtin_valido` confere formato e dígito verificador, o que barra erro de digitação. Ela não prova que o produto existe; para isso seria preciso consultar uma base externa (GS1 Brasil, SEFAZ ou um catálogo como o Cosmos).
+## Como o fluxo ficou
 
-**Delete com dupla trava.** O System Message exige confirmação explícita na mensagem seguinte e a descrição da própria ferramenta repete a regra, porque o modelo lê as duas.
+```
+[Chat público] → [Agente IA]
+                   ├── Modelo: Gemini (models/gemini-3.1-flash-lite)
+                   ├── Memória Simples (últimas 10 mensagens)
+                   └── Ferramentas Supabase (tabela produtos):
+                        criar_produto
+                        buscar_produtos_por_nome
+                        buscar_produto_por_id
+                        buscar_produto_por_ean
+                        atualizar_preco
+                        atualizar_estoque
+                        atualizar_nome
+                        atualizar_ean
+                        excluir_produto
+```
 
-## Como importar
+## Tabela produtos
 
-1. Rode o SQL de `supabase/` no seu projeto Supabase.
-2. No n8n: Workflows > Import from file > `agent_ia_supabase.json`.
-3. Crie a credencial **Supabase API** (Host = Project URL, Secret Key = chave secreta ou service_role) e selecione nas 9 ferramentas.
-4. Selecione sua credencial do Google Gemini no nó do modelo.
-5. Ative o workflow. A URL pública do chat fica em `https://<sua-instancia>/webhook/<webhookId>/chat`.
+| Coluna | Tipo | Observação |
+|---|---|---|
+| id | bigint | chave primária, automático |
+| created_at | timestamptz | automático |
+| produto | text | obrigatório |
+| preco | float8 | obrigatório, não pode ser negativo |
+| ean | text | único e validado (texto pra não perder zero à esquerda) |
+| estoque | int4 | começa em 0, não pode ser negativo |
+| produto_busca | text | gerada sozinha a partir do nome, usada na busca |
+
+## Para rodar no seu ambiente
+
+1. **Supabase:** abra o SQL Editor e rode o arquivo `supabase/001_create_produtos.sql` inteiro. Ele cria a tabela com todas as regras.
+2. **n8n:** em Workflows, use *Import from File* e escolha `agent_ia_supabase.json`.
+3. **Credencial do Supabase:** crie uma credencial *Supabase API* com o Host (Project URL, ex: `https://xxxx.supabase.co`) e a Secret Key (Project Settings > API Keys). Depois selecione essa credencial nas 9 ferramentas do Supabase.
+4. **Credencial do Gemini:** selecione a sua credencial do Google Gemini no nó do modelo.
+5. Ative o workflow. O link do chat aparece no nó "Quando uma mensagem for recebida".
+
+Obs: o Host precisa ser preenchido de verdade. O texto cinza que aparece no campo é só exemplo, e se ficar vazio dá erro de conexão.
 
 ## Roteiro de teste
 
-1. "Cadastre Mouse Gamer por 120 reais, EAN 7891234567890, 15 unidades"
-2. "Cadastre outro Mouse Gamer por 99.90, 5 unidades" (cria um homônimo)
-3. "Mude o preço do Mouse Gamer para 145.50" → o agente deve listar os dois e pedir o id
-4. "Entraram 10 unidades no id X" → estoque soma, preço e nome continuam iguais
-5. "Cadastre Teclado, EAN 7891234567891" → recusado, dígito verificador errado
-6. "Exclua o Mouse Gamer id X" → o agente pede confirmação; responda "não" e confira que nada foi apagado
+1. "Cadastre Coca-Cola Original lata 350 ml, preço 6.99, EAN 7894900010015, estoque 18"
+2. Repita o mesmo EAN: ele avisa que já existe e não cadastra
+3. "Cadastre Teclado, EAN 7891234567891": recusa porque o EAN é inválido
+4. Cadastre outro produto com "coca cola" no nome e peça "muda o preço da coca cola para 7.50": ele lista os dois e pergunta qual
+5. "Entraram 10 unidades da coca cola lata": soma no estoque sem mexer no preço
+6. "Exclui o id X": mostra o produto e pede SIM antes de apagar
 
-## Segurança
+## Cuidado
 
-O chat é público e sem autenticação, e as ferramentas usam `service_role`. Qualquer pessoa com a URL pode alterar ou apagar produtos. Para uso fora de aula, ative Basic Auth no Chat Trigger.
+O chat está público e sem senha, e as ferramentas usam a chave service_role. Quem tiver o link consegue alterar e apagar produtos. Pra uso real, o certo é ativar autenticação no gatilho do chat.
